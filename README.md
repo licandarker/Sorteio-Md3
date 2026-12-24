@@ -14,7 +14,7 @@ Aplicação web simples para sortear participantes em uma disputa MD3. O sorteio
 
 ## Como usar
 
-1. Baixe o repositório e abra `md3.html` em um navegador moderno.
+1. Abra a [aplicação online](https://licandarker.github.io/Sorteio-Md3/) ou baixe o repositório e abra `index.html` (ou `md3.html`) em um navegador moderno.
 2. Digite o nome de cada competidor e clique em **Adicionar**. Também é possível pressionar Enter. São necessários pelo menos dois participantes.
 3. Clique em **INICIAR MD3**. O destaque percorre os participantes e para no sorteado; só então a vitória é somada e registrada no histórico.
 4. A disputa termina quando alguém alcança três vitórias.

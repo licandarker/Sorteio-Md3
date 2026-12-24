@@ -1,0 +1,343 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorteio MD3</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+    font-family: Arial, sans-serif;
+    background: #151515;
+    color: white;
+    display: flex;
+    justify-content: center;
+    padding: 30px 15px;
+}
+
+.container {
+    width: 100%;
+    max-width: 500px;
+    text-align: center;
+}
+
+input, button {
+    padding: 12px;
+    border: 0;
+    border-radius: 6px;
+    font-size: 16px;
+}
+
+input {
+    width: 65%;
+    background: #333;
+    color: white;
+}
+
+button {
+    cursor: pointer;
+    background: #00c896;
+    color: #111;
+    font-weight: bold;
+}
+
+button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.result {
+    margin: 25px 0;
+    padding: 30px;
+    background: #252525;
+    border-radius: 12px;
+    font-size: 36px;
+    font-weight: bold;
+    min-height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.player {
+    display: flex;
+    justify-content: space-between;
+    padding: 14px;
+    margin: 6px 0;
+    background: #252525;
+    border-radius: 6px;
+    transition: background 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+.player.highlight {
+    background: #315b4e;
+    box-shadow: 0 0 14px rgba(0, 200, 150, 0.55);
+    transform: scale(1.02);
+}
+
+.player.highlight.winning {
+    background: #00c896;
+    color: #101010;
+    box-shadow: 0 0 12px #00c896, 0 0 28px rgba(0, 200, 150, 0.85);
+}
+.player-row {
+    position: relative;
+    width: 100%;
+}
+
+.player-row .player {
+    width: 100%;
+}
+
+.remove-player {
+    position: absolute;
+    top: 50%;
+    right: -42px;
+    transform: translateY(-50%);
+    padding: 6px 10px;
+    border-radius: 5px;
+    background: #d93636;
+    color: white;
+    font-size: 16px;
+    line-height: 1;
+}
+
+#players.hide-remove .remove-player {
+    display: none;
+}
+
+.remove-player:hover:not(:disabled) {
+    background: #f04b4b;
+}
+.history {
+    color: #aaa;
+    font-size: 14px;
+    margin-top: 20px;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.winner {
+    color: #00c896;
+    font-size: 24px;
+}
+
+.secondary {
+    background: #444;
+    color: white;
+    margin-top: 20px;
+}
+
+h1 { color: #00c896; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>⚔️ SORTEIO MD3</h1>
+
+    <div>
+        <input id="nameInput" placeholder="Nome do competidor">
+        <button onclick="addPlayer()">Adicionar</button>
+    </div>
+
+    <div id="players"></div>
+
+    <div class="result" id="result">VS</div>
+
+    <button onclick="startMD3()" id="drawButton">
+        INICIAR MD3
+    </button>
+
+   	<button class="secondary" id="newDrawButton" onclick="newDraw()" hidden>
+    		SORTEAR NOVAMENTE
+	</button>	
+
+    <h2 id="winner"></h2>
+
+    <div class="history" id="history">
+        <h3>Histórico de sorteios</h3>
+    </div>
+
+    <button class="secondary" onclick="reset()">
+        RESETAR
+    </button>
+
+</div>
+
+<script>
+let players = [];
+let history = [];
+let finished = false;
+let running = false;
+let timer = null;
+let animationTimer = null;
+
+function addPlayer() {
+    if (running) return;
+
+    const input = document.getElementById("nameInput");
+    const name = input.value.trim();
+
+    if (!name) return;
+
+    if (players.some(p =>
+        p.name.toLowerCase() === name.toLowerCase()
+    )) {
+        alert("Esse competidor já está na lista!");
+        return;
+    }
+
+    players.push({ name, wins: 0 });
+    input.value = "";
+    render();
+}
+
+function startMD3() {
+    if (running || finished || players.length < 2) return;
+
+    running = true;
+    document.getElementById("players").classList.add("hide-remove");
+    document.getElementById("drawButton").disabled = true;
+    document.getElementById("nameInput").disabled = true;
+
+    nextDraw();
+}
+
+function nextDraw() {
+    if (finished || !running) return;
+
+    const index = Math.floor(Math.random() * players.length);
+    const player = players[index];
+
+    animateDraw(index, () => {
+        player.wins++;
+        history.push(player.name);
+        render();
+        document.querySelectorAll(".player")[index]?.classList.add("highlight", "winning");
+        document.getElementById("result").textContent = player.name;
+
+        if (player.wins >= 3) {
+            finished = true;
+            running = false;
+            document.getElementById("newDrawButton").hidden = false;
+
+            const winner = document.createElement("span");
+            winner.className = "winner";
+            winner.textContent = `🏆 ${player.name} VENCEU!`;
+            document.getElementById("winner").replaceChildren(winner);
+            document.getElementById("drawButton").textContent = "MD3 FINALIZADA";
+            return;
+        }
+
+        timer = setTimeout(nextDraw, 450);
+    });
+}
+function animateDraw(winnerIndex, onComplete) {
+    const rows = document.querySelectorAll(".player");
+    if (!rows.length) return;
+
+    let position = -1;
+    const steps = rows.length * 3 + winnerIndex + 1;
+    let completed = 0;
+
+    function step() {
+        rows.forEach(row => row.classList.remove("highlight", "winning"));
+        if (completed >= steps) {
+            rows[winnerIndex].classList.add("highlight", "winning");
+            onComplete();
+            return;
+        }
+
+        position = (position + 1) % rows.length;
+        rows[position].classList.add("highlight");
+        completed++;
+        const progress = completed / steps;
+        const delay = 55 + Math.round(progress * progress * 260);
+        animationTimer = setTimeout(step, delay);
+    }
+
+    step();
+}
+function render() {
+    document.getElementById("players").innerHTML =
+        players.map((p, index) => `
+            <div class="player-row">
+                <div class="player">
+                    <span>${p.name}</span>
+                    <strong>${p.wins} / 3 🏆</strong>
+                </div>
+                <button class="remove-player" onclick="removePlayer(${index})" aria-label="Remover ${p.name}" title="Remover participante" ${running ? "disabled" : ""}>−</button>
+            </div>
+        `).join("");
+
+    document.getElementById("history").innerHTML =
+        "<h3>Histórico de sorteios</h3>" +
+        history.map((name, i) =>
+            `<div>${i + 1}º sorteio: ${name}</div>`
+        ).reverse().join("");
+}
+
+function removePlayer(index) {
+    if (running || finished || index < 0 || index >= players.length) return;
+
+    if (finished) newDraw();
+    players.splice(index, 1);
+    render();
+}
+
+function newDraw() {
+    clearTimeout(timer);
+    clearTimeout(animationTimer);
+
+    players.forEach(p => p.wins = 0);
+
+    history = [];
+    finished = false;
+    running = false;
+
+    document.getElementById("result").textContent = "VS";
+    document.getElementById("winner").textContent = "";
+    document.getElementById("drawButton").disabled = false;
+    document.getElementById("drawButton").textContent = "INICIAR MD3";
+    document.getElementById("newDrawButton").hidden = true;
+    document.getElementById("players").classList.remove("hide-remove");
+
+    render();
+}
+
+function reset() {
+    clearTimeout(timer);
+    clearTimeout(animationTimer);
+
+    players = [];
+    history = [];
+    finished = false;
+    running = false;
+
+    document.getElementById("result").textContent = "VS";
+    document.getElementById("winner").textContent = "";
+    document.getElementById("drawButton").disabled = false;
+    document.getElementById("drawButton").textContent = "INICIAR MD3";
+    document.getElementById("newDrawButton").hidden = true;
+    document.getElementById("players").classList.remove("hide-remove");
+    document.getElementById("nameInput").disabled = false;
+    document.getElementById("nameInput").value = "";
+    document.getElementById("newDrawButton").hidden = true;
+    document.getElementById("players").classList.remove("hide-remove");
+
+    render();
+}
+
+document.getElementById("nameInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") addPlayer();
+});
+
+render();
+</script>
+</body>
+</html>
+
